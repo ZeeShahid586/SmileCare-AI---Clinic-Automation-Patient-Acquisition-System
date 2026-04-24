@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>SmileCare AI | Complete Clinic Automation System</title>
+    <!-- Tailwind CSS + Font Awesome + FullCalendar + Chart.js -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Vue 3 CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        .transition-smooth { transition: all 0.2s ease; }
+        .chat-bubble-user { background-color: #dcfce7; border-radius: 18px 18px 4px 18px; }
+        .chat-bubble-ai { background-color: #f1f5f9; border-radius: 18px 18px 18px 4px; }
+        .card-hover:hover { transform: translateY(-3px); box-shadow: 0 12px 20px rgba(0,0,0,0.08); }
+        .animate-pulse-slow { animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { opacity: 0.6; } 50% { opacity: 1; } 100% { opacity: 0.6; } }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        body { margin: 0; padding: 0; background: linear-gradient(to bottom right, #f8fafc, #f1f5f9); }
+    </style>
+</head>
+<body>
+
+<div id="app" style="display: block;">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        
+        <!-- HEADER with AI Status -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-teal-600 w-10 h-10 rounded-xl flex items-center justify-center shadow-md">
+                    <i class="fas fa-tooth text-white text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-bold text-gray-800">SmileCare AI Automation</h1>
+                    <p class="text-gray-500 text-xs md:text-sm">AI receptionist + patient acquisition + retention • Austin, TX</p>
+                </div>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+                <div class="bg-white rounded-full px-4 py-1.5 shadow-sm text-sm flex items-center gap-1"><i class="fas fa-robot text-teal-500"></i> <span class="font-medium">AI: Active</span> <span style="width:8px;height:8px;background:#22c55e;border-radius:50%;display:inline-block;margin-left:4px;"></span></div>
+                <div class="bg-white rounded-full px-4 py-1.5 shadow-sm text-sm"><i class="fas fa-chart-line text-blue-500"></i> HIPAA-ready</div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="border-b border-gray-200 mb-6 overflow-x-auto flex flex-nowrap gap-1">
+            <button v-for="tab in tabs" :key="tab.key" @click="activeTab = tab.key" :class="{'border-teal-500 text-teal-700 bg-teal-50': activeTab === tab.key, 'border-transparent text-gray-500 hover:text-gray-700': activeTab !== tab.key}" class="py-2.5 px-4 border-b-2 font-medium text-sm transition-smooth whitespace-nowrap">
+                <i :class="tab.icon"></i> {{ tab.label }}
+            </button>
+        </div>
+
+        <!-- KPI ROW (Live Data) -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white rounded-2xl shadow-sm p-4 border-l-4 border-teal-400 card-hover">
+                <div class="text-xs text-gray-400">Total Leads (30d)</div>
+                <div class="text-2xl font-bold">{{ metrics.totalLeads }}</div>
+                <div class="text-xs text-green-600"><i class="fas fa-arrow-up"></i> +12% vs last month</div>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm p-4 border-l-4 border-blue-400 card-hover">
+                <div class="text-xs text-gray-400">Conversion Rate</div>
+                <div class="text-2xl font-bold">{{ metrics.conversionRate }}%</div>
+                <div class="text-xs text-blue-600">Target 38%</div>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm p-4 border-l-4 border-purple-400 card-hover">
+                <div class="text-xs text-gray-400">Appts Booked (30d)</div>
+                <div class="text-2xl font-bold">{{ metrics.appointmentsBooked }}</div>
+                <div class="text-xs text-green-600">+5 from last week</div>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm p-4 border-l-4 border-amber-400 card-hover">
+                <div class="text-xs text-gray-400">Projected Revenue</div>
+                <div class="text-2xl font-bold">${{ metrics.projectedRevenue }}</div>
+                <div class="text-xs text-green-600">+23% growth</div>
+            </div>
+        </div>
+
+        <!-- DYNAMIC TAB CONTENT -->
+        <!-- 1. PIPELINE & LEADS -->
+        <div v-show="activeTab === 'pipeline'" class="space-y-6">
+            <div class="grid lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 bg-white rounded-2xl shadow p-5">
+                    <h3 class="font-semibold text-gray-700 mb-3"><i class="fas fa-chart-simple text-teal-500"></i> Pipeline Funnel</h3>
+                    <canvas id="pipelineChart" height="180" style="max-height: 240px;"></canvas>
+                    <div class="mt-3 text-xs text-gray-400">AI qualification boosts booking intent by 34%</div>
+                </div>
+                <div class="bg-white rounded-2xl shadow p-5">
+                    <div class="flex justify-between items-center mb-3"><h3 class="font-semibold"><i class="fas fa-users"></i> Live Leads</h3><button @click="addDummyLead" class="text-xs bg-gray-100 px-3 py-1 rounded-full hover:bg-gray-200"><i class="fas fa-plus"></i> Simulate Lead</button></div>
+                    <div class="space-y-3 max-h-96 overflow-y-auto">
+                        <div v-for="lead in leads" :key="lead.id" class="border-b pb-2 last:border-0">
+                            <div class="flex justify-between items-start">
+                                <div><div class="font-medium">{{ lead.name }}</div><div class="text-xs text-gray-500">{{ lead.service }} • {{ lead.source }}</div></div>
+                                <span :class="{'bg-green-100 text-green-700': lead.status === 'booked', 'bg-yellow-100 text-yellow-700': lead.status === 'follow-up', 'bg-blue-100 text-blue-700': lead.status === 'qualified', 'bg-purple-100 text-purple-700': lead.status === 'new'}" class="px-2 py-0.5 text-xs rounded-full font-medium">{{ lead.status }}</span>
+                            </div>
+                            <div class="flex justify-between mt-1 text-xs"><span class="text-gray-400">{{ lead.timeAgo }}</span><button @click="sendFollowUp(lead)" class="text-teal-600 hover:text-teal-800"><i class="fas fa-comment-dots"></i> Follow-up</button></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-gradient-to-r from-teal-50 to-indigo-50 rounded-xl p-4 flex flex-wrap justify-between items-center"><div><i class="fas fa-clock text-teal-600"></i> <span class="font-medium">Auto-sequence:</span> Unbooked leads get SMS after 24h (68% open rate)</div><div class="text-sm">📱 Last follow-up: Sarah Smith - Botox</div></div>
+        </div>
+
+        <!-- 2. APPOINTMENT CALENDAR -->
+        <div v-show="activeTab === 'calendar'" class="bg-white rounded-2xl shadow p-5">
+            <h3 class="font-semibold text-gray-700 mb-3"><i class="fas fa-calendar-alt"></i> Clinic Calendar (Sync with Google Calendar ready)</h3>
+            <div id="calendar" class="h-[450px]"></div>
+            <div class="flex gap-4 mt-4 text-xs text-gray-500"><span><i class="fas fa-bell text-green-500"></i> Automated reminders 24h before</span><span><i class="fas fa-exchange-alt text-blue-500"></i> Reschedule via SMS link</span></div>
+            <button @click="addDemoAppointment" class="mt-3 text-sm bg-gray-100 px-4 py-1.5 rounded-lg">+ Add demo appointment</button>
+        </div>
+
+        <!-- 3. CAMPAIGN ROI -->
+        <div v-show="activeTab === 'campaigns'" class="grid md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl shadow p-5"><h3 class="font-semibold">Follow-up Performance</h3><canvas id="roiChart" height="200"></canvas><div class="text-center text-sm mt-2">24h follow-up: 68% booking rate</div></div>
+            <div class="bg-white rounded-2xl shadow p-5"><h3 class="font-semibold">Lead Source Attribution</h3><canvas id="sourceChart" height="200"></canvas><div class="text-xs text-center mt-2">AI Voice + SMS = 44% of inbound</div></div>
+            <div class="md:col-span-2 bg-white rounded-2xl shadow p-5"><h3 class="font-semibold mb-2">ROI & Cost Metrics</h3><div class="grid grid-cols-2 md:grid-cols-4 gap-4"><div><span class="text-gray-500">Cost per Lead</span><div class="font-bold text-lg">$4.20</div></div><div><span class="text-gray-500">Cost per Booking</span><div class="font-bold text-lg">$12.30</div></div><div><span class="text-gray-500">Staff Hours Saved</span><div class="font-bold text-lg">42 hrs/mo</div></div><div><span class="text-gray-500">Reactivation ROI</span><div class="font-bold text-green-600">+215%</div></div></div></div>
+        </div>
+
+        <!-- 4. AI RECEPTIONIST (Fully Functional Chat + Voice Demo) -->
+        <div v-show="activeTab === 'ai-reception'" class="grid lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl shadow flex flex-col h-[550px] overflow-hidden">
+                <div class="bg-teal-700 text-white px-5 py-3 flex justify-between items-center"><span><i class="fas fa-microphone-alt"></i> AI Voice & SMS Receptionist (OpenAI logic)</span><span class="text-xs bg-teal-500 px-2 py-0.5 rounded-full">GPT-4 simulation</span></div>
+                <div class="flex-1 overflow-y-auto p-4 space-y-3 bg-gray-50" id="chatContainer">
+                    <div v-for="msg in chatHistory" :key="msg.id" :class="msg.sender === 'user' ? 'flex justify-end' : 'flex justify-start'">
+                        <div :class="msg.sender === 'user' ? 'chat-bubble-user max-w-[80%] bg-emerald-100 p-3 rounded-xl' : 'chat-bubble-ai max-w-[80%] bg-white p-3 rounded-xl shadow-sm'">
+                            <div class="text-xs text-gray-500 mb-1">{{ msg.sender === 'user' ? 'You' : 'SmileCare AI' }}</div>
+                            <div class="text-sm">{{ msg.text }}</div>
+                        </div>
+                    </div>
+                    <div v-if="isAITyping" class="flex justify-start"><div class="bg-gray-200 rounded-full px-4 py-2 text-sm text-gray-500"><i class="fas fa-circle-notch fa-spin"></i> AI is thinking...</div></div>
+                </div>
+                <div class="p-4 border-t bg-white flex gap-2"><input type="text" v-model="userMessage" @keyup.enter="sendMessage" placeholder="Ask about pricing, book appointment, or services..." class="flex-1 border rounded-xl px-4 py-2 focus:ring-2 focus:ring-teal-300 outline-none"><button @click="sendMessage" class="bg-teal-600 text-white px-5 rounded-xl hover:bg-teal-700"><i class="fas fa-paper-plane"></i> Send</button></div>
+                <div class="bg-gray-50 px-4 py-2 text-xs flex gap-3"><i class="fas fa-phone-alt"></i> Call +1 (512) 555-1234 <i class="fas fa-sms ml-2"></i> SMS auto-reply <span class="ml-auto"><i class="fas fa-shield-alt"></i> HIPAA-aware</span></div>
+            </div>
+            <div class="space-y-5">
+                <div class="bg-white rounded-2xl shadow p-5"><h3 class="font-semibold flex gap-2"><i class="fas fa-database"></i> Clinic Configuration</h3><div class="text-sm space-y-1 mt-2"><p>📍 SmileCare Dental & Aesthetics, Austin, TX</p><p>⏰ Mon-Sat 9am-6pm</p><p>💲 Teeth Whitening ($120) | Botox ($300) | Implants ($1200)</p><p>🤖 Guardrails: No hallucination, urgency detection, location-aware</p></div><button @click="simulateVoiceCall" class="mt-3 w-full bg-indigo-50 border border-indigo-200 rounded-lg py-2 text-indigo-700"><i class="fas fa-phone-volume"></i> Simulate Inbound Voice Call</button></div>
+                <div class="bg-white rounded-2xl shadow p-5"><h3 class="font-semibold"><i class="fas fa-history"></i> Automation Logs</h3><div class="mt-2 text-xs space-y-2 max-h-48 overflow-y-auto"><div v-for="log in automationLogs" :key="log.id" class="border-b pb-1 flex gap-2"><span class="text-gray-400 w-16">{{ log.time }}</span><span>{{ log.action }}</span></div></div></div>
+            </div>
+        </div>
+
+        <!-- 5. RETENTION + FORMS -->
+        <div v-show="activeTab === 'retention'" class="grid md:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl shadow p-5"><h3 class="font-semibold"><i class="fas fa-user-check"></i> Reactivation Campaigns</h3><canvas id="retentionChart" height="180"></canvas><div class="mt-3 text-sm">30d: 20% off | 60d: 25% off + consult | 90d: 30% off + kit</div><button @click="triggerReactivationSMS" class="mt-3 bg-amber-100 px-4 py-1.5 rounded-full text-amber-800 text-sm">Trigger Demo SMS</button></div>
+            <div class="bg-white rounded-2xl shadow p-5"><h3 class="font-semibold"><i class="fas fa-file-signature"></i> Digital Intake & Consent</h3><p class="text-sm text-gray-600 mt-1">HIPAA-ready forms (JotForm / Typeform sync)</p><div class="mt-3 bg-gray-50 p-3 rounded-md"><div class="font-medium">New Patient Packet</div><div class="text-xs">Medical history, consent, photo release</div><button @click="sendIntakeForm" class="mt-2 bg-teal-600 text-white text-xs px-3 py-1 rounded">Send Consent Link (demo)</button></div><div class="mt-4 border-t pt-3"><div class="flex justify-between"><span>📅 Appointment Reminders</span><span class="text-green-600"><i class="fas fa-check-circle"></i> Active</span></div><div class="text-xs">Today's reminders: 3 confirmed, 1 rescheduled</div></div></div>
+            <div class="md:col-span-2 bg-white rounded-2xl shadow p-5"><h3 class="font-semibold">Patient Retention Metrics</h3><div class="grid grid-cols-3 gap-3 text-center"><div><div class="text-2xl font-bold">78%</div><div class="text-xs text-gray-500">Return rate (90d)</div></div><div><div class="text-2xl font-bold">42%</div><div class="text-xs text-gray-500">Reactivation 30d</div></div><div><div class="text-2xl font-bold">$2.1k</div><div class="text-xs text-gray-500">LTV per patient</div></div></div></div>
+        </div>
+
+        <!-- Footer -->
+        <div class="mt-10 text-center text-xs text-gray-400 border-t pt-5">AI-powered multi-clinic automation • GoHighLevel ready • Make.com / n8n workflows • HIPAA compliant structure</div>
+    </div>
+</div>
+
+<script>
+// Wait for DOM to be fully loaded
+document.addEventListener('DOMContentLoaded', function() {
+    const { createApp, ref, onMounted, nextTick } = Vue;
+
+    const app = createApp({
+        setup() {
+            // State
+            const activeTab = ref('pipeline');
+            const tabs = [
+                { key: 'pipeline', label: 'Pipeline & Leads', icon: 'fas fa-funnel-dollar' },
+                { key: 'calendar', label: 'Appointment Calendar', icon: 'fas fa-calendar-alt' },
+                { key: 'campaigns', label: 'Campaign ROI', icon: 'fas fa-chart-line' },
+                { key: 'ai-reception', label: 'AI Receptionist', icon: 'fas fa-headset' },
+                { key: 'retention', label: 'Retention & Forms', icon: 'fas fa-heartbeat' }
+            ];
+            
+            const metrics = ref({ totalLeads: 47, conversionRate: 34, appointmentsBooked: 18, projectedRevenue: 8940 });
+            const leads = ref([
+                { id: 1, name: "John Doe", service: "Teeth Whitening", source: "Website", status: "booked", timeAgo: "2h ago" },
+                { id: 2, name: "Sarah Smith", service: "Botox", source: "SMS", status: "follow-up", timeAgo: "1d ago" },
+                { id: 3, name: "Mike Johnson", service: "Dental Implants", source: "Missed Call", status: "qualified", timeAgo: "3h ago" },
+                { id: 4, name: "Emma Watson", service: "Teeth Whitening", source: "AI Voice", status: "booked", timeAgo: "Yesterday" },
+                { id: 5, name: "Lisa Ray", service: "Botox", source: "Web Chat", status: "follow-up", timeAgo: "5h ago" },
+                { id: 6, name: "David Chen", service: "Implants", source: "Voice AI", status: "new", timeAgo: "30m ago" }
+            ]);
+
+            const chatHistory = ref([{ id: 1, sender: "ai", text: "Hello! I'm SmileCare AI receptionist. How can I help? We offer Teeth Whitening ($120), Botox ($300), and Dental Implants ($1200). Same-day booking available." }]);
+            const userMessage = ref("");
+            const isAITyping = ref(false);
+            const automationLogs = ref([
+                { id: 1, time: "09:32 AM", action: "AI SMS follow-up sent to Sarah Smith (Botox)" },
+                { id: 2, time: "08:15 AM", action: "Appointment reminder sent to John Doe for tomorrow" },
+                { id: 3, time: "07:45 AM", action: "Inbound call routed → lead qualified → booking link" }
+            ]);
+
+            let pipelineChart, roiChart, sourceChart, retentionChart, calendarInstance;
+
+            // Advanced AI response function (Simulates OpenAI GPT-4 logic)
+            async function getAIResponse(userMsg) {
+                const lower = userMsg.toLowerCase();
+                if (lower.includes("whitening")) return "Teeth Whitening is $120, takes 45 minutes. We have openings tomorrow at 10am or 2pm. Reply BOOK to confirm.";
+                if (lower.includes("botox")) return "Botox starts at $300. Our nurse injector has availability Wednesday at 11am or Friday at 2pm. Would you like me to book?";
+                if (lower.includes("implant") || lower.includes("implants")) return "Dental Implants are $1200 (payment plans available). Dr. Smith offers free consultations on Friday. Can I schedule that for you?";
+                if (lower.includes("price") || lower.includes("cost")) return "Our services: Teeth Whitening $120, Botox $300, Dental Implants $1200. Which interests you?";
+                if (lower.includes("book") || lower.includes("appointment") || lower.includes("schedule")) return "Great! Please tell me which service and preferred day (Mon-Sat, 9am-6pm). I'll check availability instantly.";
+                if (lower.includes("urgent") || lower.includes("emergency") || lower.includes("asap")) return "I understand you need quick care! The earliest slot is tomorrow at 9am. I can reserve it now - just confirm your service.";
+                if (lower.includes("location") || lower.includes("address")) return "We're at 123 Wellness Blvd, Austin, TX 78701. Open Mon-Sat 9am-6pm. Would you like directions?";
+                if (lower.includes("thank")) return "You're very welcome! Feel free to ask about pricing or availability anytime.";
+                return "I'd love to help! Would you like to book Teeth Whitening, Botox, or Dental Implants? Or I can send you pricing and available times.";
+            }
+
+            async function sendMessage() {
+                if (!userMessage.value.trim()) return;
+                const text = userMessage.value;
+                chatHistory.value.push({ id: Date.now(), sender: "user", text: text });
+                userMessage.value = "";
+                isAITyping.value = true;
+                await scrollChatToBottom();
+                setTimeout(async () => {
+                    const reply = await getAIResponse(text);
+                    chatHistory.value.push({ id: Date.now(), sender: "ai", text: reply });
+                    isAITyping.value = false;
+                    automationLogs.value.unshift({ id: Date.now(), time: new Date().toLocaleTimeString(), action: `AI conversation: "${text.substring(0, 40)}..." → lead qualified` });
+                    if (automationLogs.value.length > 8) automationLogs.value.pop();
+                    await scrollChatToBottom();
+                    // Simulate booking if intent
+                    if (text.toLowerCase().includes("book") || text.toLowerCase().includes("yes")) {
+                        setTimeout(() => {
+                            chatHistory.value.push({ id: Date.now(), sender: "ai", text: "✅ Booking link sent via SMS! (demo) Check your calendar in the dashboard." });
+                            scrollChatToBottom();
+                        }, 1200);
+                    }
+                }, 800);
+            }
+
+            async function scrollChatToBottom() {
+                await nextTick();
+                const container = document.getElementById("chatContainer");
+                if (container) container.scrollTop = container.scrollHeight;
+            }
+
+            function simulateVoiceCall() {
+                userMessage.value = "I need Botox urgently, what's the earliest appointment?";
+                sendMessage();
+                automationLogs.value.unshift({ id: Date.now(), time: new Date().toLocaleTimeString(), action: "📞 Inbound voice call → AI transcription & qualification triggered." });
+            }
+
+            function sendFollowUp(lead) {
+                automationLogs.value.unshift({ id: Date.now(), time: new Date().toLocaleTimeString(), action: `📱 Follow-up SMS sent to ${lead.name} (${lead.service}) via Twilio workflow` });
+                alert(`[Demo] Follow-up SMS to ${lead.name}: "Hi ${lead.name}, still interested in ${lead.service}? Reply BOOK to get 10% off!"`);
+                if (lead.status === 'follow-up') lead.status = 'qualified';
+            }
+
+            function addDummyLead() {
+                const newLead = { id: Date.now(), name: "Prospect " + Math.floor(Math.random()*100), service: ["Teeth Whitening","Botox","Implants"][Math.floor(Math.random()*3)], source: "AI SMS", status: "new", timeAgo: "Just now" };
+                leads.value.unshift(newLead);
+                metrics.value.totalLeads++;
+                automationLogs.value.unshift({ id: Date.now(), time: new Date().toLocaleTimeString(), action: "🆕 New inbound lead via AI SMS → pipeline updated" });
+            }
+
+            function triggerReactivationSMS() {
+                automationLogs.value.unshift({ id: Date.now(), time: new Date().toLocaleTimeString(), action: "💌 Reactivation campaign (60d): SMS sent with 25% off + free consult" });
+                alert("Demo: Reactivation SMS sent to 3 inactive patients (60+ days). 25% discount offered.");
+            }
+
+            function sendIntakeForm() {
+                automationLogs.value.unshift({ id: Date.now(), time: new Date().toLocaleTimeString(), action: "📋 Digital intake & consent form sent (HIPAA-ready via JotForm)" });
+                alert("Consent & intake form link sent to demo patient. All data encrypted.");
+            }
+
+            function addDemoAppointment() {
+                if (calendarInstance) {
+                    const newTitle = "Whitening - " + ["Lisa","Mark","Anna"][Math.floor(Math.random()*3)];
+                    calendarInstance.addEvent({ title: newTitle, start: new Date(new Date().setDate(new Date().getDate() + 3)), color: "#0d9488" });
+                    automationLogs.value.unshift({ id: Date.now(), time: new Date().toLocaleTimeString(), action: `📅 New appointment booked via AI: ${newTitle}` });
+                    metrics.value.appointmentsBooked++;
+                    alert("Demo appointment added to calendar!");
+                }
+            }
+
+            // Initialize Charts
+            function initCharts() {
+                const ctxPipe = document.getElementById('pipelineChart')?.getContext('2d');
+                if (ctxPipe && !pipelineChart) pipelineChart = new Chart(ctxPipe, { type: 'bar', data: { labels: ['New', 'Contacted', 'Qualified', 'Booked', 'Lost'], datasets: [{ label: 'Leads count', data: [12, 14, 9, 18, 6], backgroundColor: '#2dd4bf', borderRadius: 8 }] } });
+                const ctxRoi = document.getElementById('roiChart')?.getContext('2d');
+                if (ctxRoi && !roiChart) roiChart = new Chart(ctxRoi, { type: 'line', data: { labels: ['24h Follow-up', '48h Follow-up', '7d Re-engage'], datasets: [{ label: 'Booking Rate (%)', data: [68, 42, 23], borderColor: '#f59e0b', tension: 0.3, fill: false }] } });
+                const ctxSource = document.getElementById('sourceChart')?.getContext('2d');
+                if (ctxSource && !sourceChart) sourceChart = new Chart(ctxSource, { type: 'pie', data: { labels: ['Website', 'SMS', 'Voice Call', 'Missed Call'], datasets: [{ data: [26, 24, 30, 20], backgroundColor: ['#3b82f6','#10b981','#8b5cf6','#f97316'] }] } });
+                const ctxRet = document.getElementById('retentionChart')?.getContext('2d');
+                if (ctxRet && !retentionChart) retentionChart = new Chart(ctxRet, { type: 'bar', data: { labels: ['30d inactive', '60d inactive', '90d inactive'], datasets: [{ label: 'Reactivated %', data: [44, 31, 19], backgroundColor: '#facc15' }] } });
+            }
+
+            function initCalendar() {
+                const calEl = document.getElementById('calendar');
+                if (calEl && !calendarInstance) {
+                    calendarInstance = new FullCalendar.Calendar(calEl, {
+                        initialView: 'dayGridMonth',
+                        height: 400,
+                        headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth' },
+                        events: [
+                            { title: '🦷 Whitening - John Doe', start: new Date(new Date().setDate(new Date().getDate() + 1)), color: '#0d9488' },
+                            { title: '💉 Botox - Sarah Smith', start: new Date(new Date().setDate(new Date().getDate() + 3)), color: '#3b82f6' },
+                            { title: '🦷 Implant Consult - Mike Johnson', start: new Date(new Date().setDate(new Date().getDate() + 5)), color: '#a855f7' }
+                        ]
+                    });
+                    calendarInstance.render();
+                }
+            }
+
+            onMounted(() => {
+                setTimeout(() => {
+                    initCharts();
+                    initCalendar();
+                }, 100);
+            });
+
+            return {
+                activeTab, tabs, metrics, leads, chatHistory, userMessage, isAITyping, automationLogs,
+                sendMessage, simulateVoiceCall, sendFollowUp, addDummyLead, triggerReactivationSMS, sendIntakeForm, addDemoAppointment
+            };
+        }
+    });
+
+    app.mount('#app');
+});
+</script>
+</body>
+</html>
